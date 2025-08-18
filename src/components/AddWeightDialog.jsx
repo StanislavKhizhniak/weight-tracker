@@ -9,12 +9,14 @@ import {
   Box,
   Typography,
   Alert,
-  IconButton
+  IconButton,
+  CircularProgress
 } from '@mui/material';
 import { 
   PhotoCamera as PhotoIcon,
   Close as CloseIcon
 } from '@mui/icons-material';
+import imageCompression from 'browser-image-compression';
 
 const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
   const [formData, setFormData] = useState({
@@ -24,6 +26,7 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [error, setError] = useState('');
+  const [isCompressing, setIsCompressing] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
@@ -32,7 +35,45 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
     });
   };
 
-  const handlePhotoChange = (e) => {
+  // Функция для сжатия и конвертации фото в WebP
+  const compressAndConvertToWebP = async (file) => {
+    try {
+      setIsCompressing(true);
+      
+      // Опции для сжатия
+      const options = {
+        maxSizeMB: 2, // Максимальный размер 2MB
+        maxWidthOrHeight: 1920, // Максимальная ширина/высота
+        useWebWorker: true,
+        fileType: 'image/webp', // Конвертируем в WebP
+        quality: 0.8 // Качество 80%
+      };
+
+      // Сжимаем и конвертируем фото
+      const compressedFile = await imageCompression(file, options);
+      
+      // Проверяем размер после сжатия
+      if (compressedFile.size > 2 * 1024 * 1024) {
+        // Если все еще больше 2MB, сжимаем еще больше
+        const moreCompressedOptions = {
+          ...options,
+          maxSizeMB: 2,
+          quality: 0.6
+        };
+        const finalFile = await imageCompression(file, moreCompressedOptions);
+        return finalFile;
+      }
+      
+      return compressedFile;
+    } catch (error) {
+      console.error('Ошибка при сжатии фото:', error);
+      throw new Error('Не удалось обработать фото');
+    } finally {
+      setIsCompressing(false);
+    }
+  };
+
+  const handlePhotoChange = async (e) => {
     const file = e.target.files[0];
     if (file) {
       // Проверяем тип файла
@@ -41,21 +82,34 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
         return;
       }
 
-      // Проверяем размер файла (максимум 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        setError('Размер файла не должен превышать 5MB');
+      // Проверяем размер файла (максимум 10MB для исходного файла)
+      if (file.size > 10 * 1024 * 1024) {
+        setError('Размер файла не должен превышать 10MB');
         return;
       }
 
-      setPhoto(file);
-      setError('');
+      try {
+        // Сжимаем и конвертируем фото
+        const compressedFile = await compressAndConvertToWebP(file);
+        
+        setPhoto(compressedFile);
+        setError('');
 
-      // Создаем превью
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPhotoPreview(e.target.result);
-      };
-      reader.readAsDataURL(file);
+        // Создаем превью
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setPhotoPreview(e.target.result);
+        };
+        reader.readAsDataURL(compressedFile);
+        
+        // Показываем информацию о сжатии
+        const originalSize = (file.size / 1024 / 1024).toFixed(2);
+        const compressedSize = (compressedFile.size / 1024 / 1024).toFixed(2);
+        console.log(`Фото сжато: ${originalSize}MB → ${compressedSize}MB (WebP)`);
+        
+      } catch (error) {
+        setError('Ошибка при обработке фото: ' + error.message);
+      }
     }
   };
 
@@ -83,30 +137,6 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
     if (!photo) {
       setError('Пожалуйста, прикрепите фото взвешивания');
       return;
-    }
-
-    // Проверяем, что это воскресенье
-    const selectedDate = new Date(formData.date);
-    const dayOfWeek = selectedDate.getDay();
-    if (dayOfWeek !== 0) { // 0 = воскресенье
-      setError('Взвешивание можно проводить только по воскресеньям');
-      return;
-    }
-
-    // Проверяем, не добавляли ли уже вес на эту дату
-    const weightData = JSON.parse(localStorage.getItem('weightData') || '[]');
-    const users = JSON.parse(localStorage.getItem('users') || '[]');
-    const currentUser = users.find(u => u.name === userName);
-    
-    if (currentUser) {
-      const existingEntry = weightData.find(
-        entry => entry.userId === currentUser.id && entry.date === formData.date
-      );
-      
-      if (existingEntry) {
-        setError('Вы уже добавили вес на эту дату');
-        return;
-      }
     }
 
     // Отправляем данные
@@ -151,7 +181,7 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
       
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Добавьте новое измерение веса. Взвешивание проводится каждое воскресенье.
+          Добавьте новое измерение веса. Данные будут автоматически сгруппированы по неделям.
         </Typography>
 
         {error && (
@@ -196,21 +226,26 @@ const AddWeightDialog = ({ open, onClose, onAdd, userName }) => {
             <Typography variant="subtitle1" gutterBottom>
               Фото взвешивания *
             </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Фото автоматически сожмется до 2MB и конвертируется в WebP формат
+            </Typography>
             
             {!photoPreview ? (
               <Button
                 variant="outlined"
                 component="label"
-                startIcon={<PhotoIcon />}
+                startIcon={isCompressing ? <CircularProgress size={20} /> : <PhotoIcon />}
                 fullWidth
                 sx={{ py: 2 }}
+                disabled={isCompressing}
               >
-                Загрузить фото
+                {isCompressing ? 'Обработка фото...' : 'Загрузить фото'}
                 <input
                   type="file"
                   hidden
                   accept="image/*"
                   onChange={handlePhotoChange}
+                  disabled={isCompressing}
                 />
               </Button>
             ) : (

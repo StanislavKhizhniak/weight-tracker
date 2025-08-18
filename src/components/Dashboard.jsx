@@ -16,14 +16,13 @@ import {
   Add as AddIcon,
   TableChart as TableIcon,
   ShowChart as ChartIcon,
-  Info as InfoIcon,
   Delete as DeleteIcon
 } from '@mui/icons-material';
 import WeightTable from './WeightTable';
 import WeightChart from './WeightChart';
 import AddWeightDialog from './AddWeightDialog';
-import { showUserData, clearAllData } from '../utils/demoData';
-import { weightService, pendingService } from '../utils/supabase';
+
+import { weightService, pendingService, deleteTestUsers } from '../utils/supabase';
 
 const Dashboard = ({ user, onLogout }) => {
   const [activeTab, setActiveTab] = useState(0);
@@ -39,7 +38,9 @@ const Dashboard = ({ user, onLogout }) => {
   const loadWeightData = async () => {
     try {
       const data = await weightService.getWeightData();
-      setWeightData(data);
+      // Фильтруем только подтвержденные измерения
+      const approvedData = data.filter(item => item.status === 'approved');
+      setWeightData(approvedData);
     } catch (error) {
       console.error('Ошибка при загрузке данных:', error);
     }
@@ -56,16 +57,18 @@ const Dashboard = ({ user, onLogout }) => {
 
   const handleAddWeight = async (weightData) => {
     try {
-      const newPendingWeight = {
+      const newWeight = {
         user_id: user.id,
         user_name: user.name,
         weight: weightData.weight,
         date: weightData.date,
         photo: weightData.photo,
+        status: 'approved' // Сразу подтверждаем
       };
 
-      const createdWeight = await pendingService.addPendingWeight(newPendingWeight);
-      setPendingWeights([...pendingWeights, createdWeight]);
+      const createdWeight = await weightService.addWeightMeasurement(newWeight);
+      // Перезагружаем данные вместо обновления состояния
+      await loadWeightData();
       setIsAddDialogOpen(false);
     } catch (error) {
       console.error('Ошибка при добавлении измерения:', error);
@@ -103,23 +106,39 @@ const Dashboard = ({ user, onLogout }) => {
     }
   };
 
+  const handleDeleteTestUsers = async () => {
+    if (!user.isAdmin) {
+      alert('Только администратор может удалять пользователей');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Вы уверены, что хотите удалить всех тестовых пользователей?\n\n' +
+      'Это действие нельзя отменить!'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const deletedCount = await deleteTestUsers();
+      alert(`Удалено ${deletedCount} тестовых пользователей`);
+      
+      // Перезагружаем данные
+      await loadWeightData();
+      await loadPendingWeights();
+    } catch (error) {
+      console.error('Ошибка при удалении тестовых пользователей:', error);
+      alert('Ошибка при удалении тестовых пользователей: ' + error.message);
+    }
+  };
+
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
   };
 
-  const handleShowData = () => {
-    showUserData();
-    alert('Данные выведены в консоль браузера (F12 → Console)');
-  };
 
-  const handleClearData = () => {
-    if (window.confirm('Вы уверены, что хотите удалить ВСЕ данные? Это действие нельзя отменить!')) {
-      clearAllData();
-      setWeightData([]);
-      setPendingWeights([]);
-      alert('Все данные удалены! Перезагрузите страницу.');
-    }
-  };
+
+
 
   return (
     <Box sx={{ flexGrow: 1, width: '100%', minHeight: '100vh' }}>
@@ -133,20 +152,13 @@ const Dashboard = ({ user, onLogout }) => {
               Администратор
             </Typography>
           )}
-          <IconButton 
-            color="inherit" 
-            onClick={handleShowData}
-            sx={{ mr: 1 }}
-            title="Показать данные в консоли"
-          >
-            <InfoIcon />
-          </IconButton>
+
           {user.isAdmin && (
             <IconButton 
               color="inherit" 
-              onClick={handleClearData}
+              onClick={handleDeleteTestUsers}
               sx={{ mr: 1 }}
-              title="Очистить все данные"
+              title="Удалить тестовых пользователей"
             >
               <DeleteIcon />
             </IconButton>

@@ -1,7 +1,7 @@
 .App {
   min-height: 100vh;
   width: 100%;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: #121212;
   display: flex;
   flex-direction: column;
 }
@@ -12,17 +12,17 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #1e1e1e;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #888;
+  background: #555;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: #777;
 }
 
 /* Анимации для кнопок */
@@ -32,22 +32,24 @@
 
 .MuiButton-root:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0,0,0,0.2) !important;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.4) !important;
 }
 
 /* Стили для карточек */
 .MuiCard-root {
   transition: all 0.3s ease !important;
+  background-color: #1e1e1e !important;
+  border: 1px solid #333 !important;
 }
 
 .MuiCard-root:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 16px rgba(0,0,0,0.1) !important;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.3) !important;
 }
 
 /* Стили для таблицы */
 .MuiTableRow-root:hover {
-  background-color: rgba(0,0,0,0.04) !important;
+  background-color: rgba(255,255,255,0.08) !important;
 }
 
 /* Стили для графика */
@@ -62,7 +64,7 @@
 
 /* Стили для полей ввода */
 .MuiTextField-root .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
-  border-color: #2196f3;
+  border-color: #90caf9;
 }
 
 /* Стили для вкладок */
@@ -143,12 +145,7 @@
 
 /* Стили для статистики */
 .stats-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-}
-
-.stats-card .MuiTypography-root {
-  color: white !important;
+  /* Убираем старые стили, чтобы не конфликтовать с inline стилями */
 }
 
 /* Стили для прогресса */

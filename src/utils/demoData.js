@@ -1,19 +1,25 @@
 // Демо-данные для тестирования приложения
 export const initializeDemoData = () => {
-  // Принудительно очищаем все данные при первом запуске
-  // Это нужно для удаления старых демо-данных
-  localStorage.removeItem('users');
-  localStorage.removeItem('weightData');
-  localStorage.removeItem('pendingWeights');
-  localStorage.removeItem('user');
+  // Проверяем, была ли уже инициализация
+  const wasInitialized = localStorage.getItem('wasInitialized');
+  
+  if (!wasInitialized) {
+    // Принудительно очищаем все данные только при первом запуске
+    // Это нужно для удаления старых демо-данных
+    localStorage.removeItem('users');
+    localStorage.removeItem('weightData');
+    localStorage.removeItem('pendingWeights');
+    // НЕ удаляем 'user' - сохраняем сессию пользователя
 
-  // Инициализируем пустые данные
-  localStorage.setItem('users', JSON.stringify([]));
-  localStorage.setItem('weightData', JSON.stringify([]));
-  localStorage.setItem('pendingWeights', JSON.stringify([]));
+    // Инициализируем пустые данные
+    localStorage.setItem('users', JSON.stringify([]));
+    localStorage.setItem('weightData', JSON.stringify([]));
+    localStorage.setItem('pendingWeights', JSON.stringify([]));
+    localStorage.setItem('wasInitialized', 'true');
 
-  console.log('Все данные очищены и инициализированы заново!');
-  console.log('Теперь вы можете регистрировать новых пользователей.');
+    console.log('Все данные очищены и инициализированы заново!');
+    console.log('Теперь вы можете регистрировать новых пользователей.');
+  }
 };
 
 // Функция для очистки всех данных

@@ -4,7 +4,7 @@ import { SUPABASE_CONFIG } from '../config/supabase';
 export const supabase = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
 
 // Функции для работы с пользователями
-export const userService = {
+const userService = {
   // Получить всех пользователей
   async getUsers() {
     const { data, error } = await supabase
@@ -51,11 +51,33 @@ export const userService = {
     
     if (error && error.code !== 'PGRST116') throw error;
     return data;
+  },
+
+  // Удалить пользователя по ID
+  async deleteUser(userId) {
+    const { error } = await supabase
+      .from('users')
+      .delete()
+      .eq('id', userId);
+    
+    if (error) throw error;
+    return true;
+  },
+
+  // Удалить пользователя по логину
+  async deleteUserByLogin(login) {
+    const { error } = await supabase
+      .from('users')
+      .delete()
+      .eq('login', login);
+    
+    if (error) throw error;
+    return true;
   }
 };
 
 // Функции для работы с измерениями веса
-export const weightService = {
+const weightService = {
   // Получить все измерения
   async getWeightData() {
     const { data, error } = await supabase
@@ -119,7 +141,7 @@ export const weightService = {
 };
 
 // Функции для работы с ожидающими подтверждения
-export const pendingService = {
+const pendingService = {
   // Получить все ожидающие подтверждения
   async getPendingWeights() {
     const { data, error } = await supabase
@@ -144,3 +166,37 @@ export const pendingService = {
     return data;
   }
 };
+
+// Функция для удаления тестовых пользователей
+export const deleteTestUsers = async () => {
+  try {
+    // Получаем всех пользователей
+    const users = await userService.getUsers();
+    
+    // Удаляем тестовых пользователей (по логину или имени)
+    const testUsers = users.filter(user => 
+      user.login.includes('test') || 
+      user.login.includes('TEST') ||
+      user.name.includes('ТЕСТ') ||
+      user.name.includes('test') ||
+      user.login === 'admin' ||
+      user.name === 'Админ'
+    );
+    
+    console.log('Найдены тестовые пользователи:', testUsers.map(u => `${u.name} (${u.login})`));
+    
+    // Удаляем каждого тестового пользователя
+    for (const user of testUsers) {
+      await userService.deleteUser(user.id);
+      console.log(`Удален пользователь: ${user.name} (${u.login})`);
+    }
+    
+    console.log(`Удалено ${testUsers.length} тестовых пользователей`);
+    return testUsers.length;
+  } catch (error) {
+    console.error('Ошибка при удалении тестовых пользователей:', error);
+    throw error;
+  }
+};
+
+export { userService, weightService, pendingService };

@@ -30,14 +30,14 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
   // Группируем данные по пользователям
   const userData = {};
   weightData.forEach(entry => {
-    if (!userData[entry.userId]) {
-      userData[entry.userId] = {
-        name: entry.userName,
+    if (!userData[entry.user_id]) {
+      userData[entry.user_id] = {
+        name: entry.user_name || 'Неизвестный пользователь',
         entries: [],
-        avatar: entry.userName.charAt(0).toUpperCase()
+        avatar: (entry.user_name || 'Н').charAt(0).toUpperCase()
       };
     }
-    userData[entry.userId].entries.push(entry);
+    userData[entry.user_id].entries.push(entry);
   });
 
   // Сортируем записи по дате для каждого пользователя
@@ -45,8 +45,49 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
     user.entries.sort((a, b) => new Date(a.date) - new Date(b.date));
   });
 
-  // Получаем все уникальные даты для сравнения
-  const allDates = [...new Set(weightData.map(entry => entry.date))].sort();
+  // Функция для получения начала недели
+  const getWeekStart = (dateString) => {
+    const date = new Date(dateString);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    const startOfWeek = new Date(date);
+    startOfWeek.setDate(diff);
+    return startOfWeek.toISOString().split('T')[0];
+  };
+
+  // Функция для получения конца недели
+  const getWeekEnd = (dateString) => {
+    const startOfWeek = new Date(getWeekStart(dateString));
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    return endOfWeek.toISOString().split('T')[0];
+  };
+
+  // Функция для форматирования недели
+  const formatWeek = (dateString) => {
+    const start = getWeekStart(dateString);
+    const end = getWeekEnd(dateString);
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    
+    const startFormatted = startDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    const endFormatted = endDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    
+    return `${startFormatted} - ${endFormatted}`;
+  };
+
+  // Получаем все уникальные недели для сравнения
+  const allWeeks = [...new Set(weightData.map(entry => getWeekStart(entry.date)))].sort();
+
+  // Вычисляем номер недели относительно самой ранней даты
+  const getWeekNumber = (dateString) => {
+    if (allWeeks.length === 0) return 1;
+    const weekStart = getWeekStart(dateString);
+    const firstWeek = allWeeks[0];
+    const diffTime = new Date(weekStart) - new Date(firstWeek);
+    const diffWeeks = Math.ceil(diffTime / (1000 * 60 * 60 * 24 * 7));
+    return diffWeeks + 1;
+  };
 
   const calculateChange = (currentWeight, previousWeight, firstWeight) => {
     const changeFromPrevious = previousWeight ? (currentWeight - previousWeight).toFixed(1) : '0.0';
@@ -67,11 +108,18 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
     setPhotoDialogOpen(true);
   };
 
-  // Получаем вес пользователя на конкретную дату
-  const getUserWeightOnDate = (userId, date) => {
+  // Получаем вес пользователя на конкретную неделю
+  const getUserWeightOnWeek = (userId, weekStart) => {
     const user = userData[userId];
     if (!user) return null;
-    return user.entries.find(entry => entry.date === date);
+    
+    const weekEnd = getWeekEnd(weekStart);
+    return user.entries.find(entry => {
+      const entryDate = new Date(entry.date);
+      const startDate = new Date(weekStart);
+      const endDate = new Date(weekEnd);
+      return entryDate >= startDate && entryDate <= endDate;
+    });
   };
 
   return (
@@ -131,13 +179,6 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
                     <Typography variant="body2">
                       <strong>Текущий вес:</strong> {lastEntry?.weight || '—'} кг
                     </Typography>
-                    <Typography variant="body2">
-                      <strong>Средний вес:</strong> {
-                        user.entries.length > 0 
-                          ? (user.entries.reduce((sum, entry) => sum + entry.weight, 0) / user.entries.length).toFixed(1)
-                          : '—'
-                      } кг
-                    </Typography>
                   </Box>
                 </CardContent>
               </Card>
@@ -148,7 +189,7 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
 
       {/* Таблица сравнения по неделям (вертикальная) */}
       <Paper sx={{ width: '100%', mb: 3, overflow: 'hidden' }}>
-        <Box sx={{ p: 2, backgroundColor: 'primary.main', color: 'white' }}>
+        <Box sx={{ p: 2, backgroundColor: 'primary.main', color: 'black' }}>
           <Typography variant="h6" sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
             Сравнение по неделям
           </Typography>
@@ -156,7 +197,7 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
         <Box sx={{ overflow: 'auto' }}>
           <Box sx={{ 
             display: 'grid', 
-            gridTemplateRows: `60px repeat(${allDates.length}, 1fr)`,
+            gridTemplateRows: `60px repeat(${allWeeks.length}, 1fr)`,
             minWidth: 'fit-content',
             borderBottom: 1,
             borderColor: 'divider'
@@ -171,7 +212,7 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
               {/* Пустая ячейка для выравнивания */}
               <Box sx={{ 
                 p: 2, 
-                backgroundColor: 'grey.100', 
+                backgroundColor: 'background.paper', 
                 fontWeight: 'bold',
                 borderRight: 1,
                 borderColor: 'divider',
@@ -180,7 +221,7 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
                 justifyContent: 'center'
               }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                  Дата
+                  Недели
                 </Typography>
               </Box>
               
@@ -188,7 +229,7 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
               {Object.entries(userData).map(([userId, user]) => (
                 <Box key={userId} sx={{ 
                   p: 2, 
-                  backgroundColor: 'grey.100', 
+                  backgroundColor: 'background.paper', 
                   fontWeight: 'bold',
                   borderRight: 1,
                   borderColor: 'divider',
@@ -215,15 +256,15 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
               ))}
             </Box>
             
-            {/* Строки с датами */}
-            {allDates.map((date) => (
-              <Box key={date} sx={{ 
+            {/* Строки с неделями */}
+            {allWeeks.map((weekStart) => (
+              <Box key={weekStart} sx={{ 
                 display: 'grid',
                 gridTemplateColumns: `120px repeat(${Object.keys(userData).length}, 1fr)`,
                 borderBottom: 1,
                 borderColor: 'divider'
               }}>
-                {/* Дата */}
+                {/* Неделя */}
                 <Box sx={{ 
                   p: 2, 
                   borderRight: 1,
@@ -231,21 +272,28 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: 'grey.50'
+                  backgroundColor: 'background.default',
+                  flexDirection: 'column'
                 }}>
                   <Typography variant="body2" sx={{ 
                     fontSize: { xs: '0.75rem', sm: '0.875rem' },
                     fontWeight: 'bold'
                   }}>
-                    {formatDate(date)}
+                    Неделя {getWeekNumber(weekStart)}
+                  </Typography>
+                  <Typography variant="caption" sx={{ 
+                    fontSize: { xs: '0.6rem', sm: '0.7rem' },
+                    opacity: 0.7
+                  }}>
+                    {formatWeek(weekStart)}
                   </Typography>
                 </Box>
                 
-                {/* Данные пользователей для этой даты */}
+                {/* Данные пользователей для этой недели */}
                 {Object.entries(userData).map(([userId, user]) => {
-                  const entry = getUserWeightOnDate(userId, date);
-                  const previousDate = allDates[allDates.indexOf(date) - 1];
-                  const previousEntry = previousDate ? getUserWeightOnDate(userId, previousDate) : null;
+                  const entry = getUserWeightOnWeek(userId, weekStart);
+                  const previousWeek = allWeeks[allWeeks.indexOf(weekStart) - 1];
+                  const previousEntry = previousWeek ? getUserWeightOnWeek(userId, previousWeek) : null;
                   const firstEntry = user.entries[0];
                   
                   const changes = entry ? calculateChange(
@@ -331,27 +379,27 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
               minWidth: 'fit-content'
             }}>
               {/* Заголовки */}
-              <Box sx={{ p: 2, backgroundColor: 'grey.100', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
+              <Box sx={{ p: 2, backgroundColor: 'background.paper', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                   Пользователь
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, backgroundColor: 'grey.100', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
+              <Box sx={{ p: 2, backgroundColor: 'background.paper', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                   Дата
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, backgroundColor: 'grey.100', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
+              <Box sx={{ p: 2, backgroundColor: 'background.paper', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                   Вес
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, backgroundColor: 'grey.100', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
+              <Box sx={{ p: 2, backgroundColor: 'background.paper', fontWeight: 'bold', borderRight: 1, borderColor: 'divider' }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                   Фото
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, backgroundColor: 'grey.100', fontWeight: 'bold' }}>
+              <Box sx={{ p: 2, backgroundColor: 'background.paper', fontWeight: 'bold' }}>
                 <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
                   Действия
                 </Typography>
@@ -362,10 +410,10 @@ const WeightTable = ({ weightData, pendingWeights, isAdmin, onApprove, onReject 
                 <Box key={pending.id} sx={{ display: 'contents' }}>
                   <Box sx={{ p: 2, borderRight: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Avatar sx={{ width: 24, height: 24, fontSize: '0.75rem' }}>
-                      {pending.userName.charAt(0).toUpperCase()}
+                      {(pending.user_name || 'Н').charAt(0).toUpperCase()}
                     </Avatar>
                     <Typography variant="body2" sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-                      {pending.userName}
+                      {pending.user_name || 'Неизвестный пользователь'}
                     </Typography>
                   </Box>
                   <Box sx={{ p: 2, borderRight: 1, borderColor: 'divider' }}>

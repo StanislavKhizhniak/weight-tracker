@@ -21,13 +21,13 @@ const WeightChart = ({ weightData }) => {
   // Группируем данные по пользователям
   const userData = {};
   weightData.forEach(entry => {
-    if (!userData[entry.userId]) {
-      userData[entry.userId] = {
-        name: entry.userName,
-        entries: []
-      };
-    }
-    userData[entry.userId].entries.push(entry);
+          if (!userData[entry.user_id]) {
+        userData[entry.user_id] = {
+          name: entry.user_name || 'Неизвестный пользователь',
+          entries: []
+        };
+      }
+      userData[entry.user_id].entries.push(entry);
   });
 
   // Сортируем записи по дате для каждого пользователя
@@ -65,7 +65,7 @@ const WeightChart = ({ weightData }) => {
     chartData.push(dataPoint);
   });
 
-  // Генерируем цвета для линий
+  // Генерируем цвета для линий и карточек
   const colors = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#00C49F'];
 
   const formatTooltip = (value, name) => {
@@ -103,11 +103,8 @@ const WeightChart = ({ weightData }) => {
         const firstWeight = user.entries[0].weight;
         const lastWeight = user.entries[user.entries.length - 1].weight;
         const totalChange = (lastWeight - firstWeight).toFixed(1);
-        const avgWeight = (user.entries.reduce((sum, entry) => sum + entry.weight, 0) / user.entries.length).toFixed(1);
-        
         stats[user.name] = {
           totalChange,
-          avgWeight,
           measurements: user.entries.length,
           firstWeight,
           lastWeight
@@ -124,38 +121,53 @@ const WeightChart = ({ weightData }) => {
     <Box sx={{ width: '100%' }}>
       {/* Статистика пользователей */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        {Object.entries(stats).map(([userName, userStats], index) => (
-          <Grid item xs={12} sm={6} md={4} key={userName}>
-            <Card className="stats-card">
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
-                  {userName}
-                </Typography>
-                <Typography 
-                  variant="h4" 
-                  sx={{ 
-                    color: userStats.totalChange > 0 ? 'red' : 'green',
-                    fontSize: { xs: '1.5rem', sm: '2rem' }
-                  }}
-                >
-                  {userStats.totalChange > 0 ? '+' : ''}{userStats.totalChange} кг
-                </Typography>
-                <Typography variant="body2" sx={{ mt: 1 }}>
-                  Средний вес: {userStats.avgWeight} кг
-                </Typography>
-                <Typography variant="body2">
-                  Измерений: {userStats.measurements}
-                </Typography>
-                <Typography variant="body2">
-                  Начальный вес: {userStats.firstWeight} кг
-                </Typography>
-                <Typography variant="body2">
-                  Текущий вес: {userStats.lastWeight} кг
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
+        {Object.entries(stats).map(([userName, userStats], index) => {
+          const userColor = colors[index % colors.length];
+          return (
+            <Grid item xs={12} sm={6} md={4} key={userName}>
+              <Card 
+                sx={{
+                  backgroundColor: `${userColor}15`, // 15% прозрачности цвета
+                  border: `2px solid ${userColor}`,
+                  '&:hover': {
+                    backgroundColor: `${userColor}25`, // 25% при наведении
+                    transform: 'translateY(-2px)',
+                    transition: 'all 0.3s ease'
+                  }
+                }}
+              >
+                <CardContent>
+                  <Typography 
+                    variant="h6" 
+                    gutterBottom
+                    sx={{ color: userColor, fontWeight: 'bold' }}
+                  >
+                    {userName}
+                  </Typography>
+                  <Typography 
+                    variant="h4" 
+                    sx={{ 
+                      color: userStats.totalChange > 0 ? 'red' : 'green',
+                      fontSize: { xs: '1.5rem', sm: '2rem' }
+                    }}
+                  >
+                    {userStats.totalChange > 0 ? '+' : ''}{userStats.totalChange} кг
+                  </Typography>
+
+                  <Typography variant="body2">
+                    Измерений: {userStats.measurements}
+                  </Typography>
+                  <Typography variant="body2">
+                    Начальный вес: {userStats.firstWeight} кг
+                  </Typography>
+                  <Typography variant="body2">
+                    Текущий вес: {userStats.lastWeight} кг
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          );
+        })}
       </Grid>
 
       {/* График */}
